@@ -36,7 +36,7 @@ class FeedForward(nn.Module):
             nn.Linear(num_embed, 4 * num_embed),
             nn.ReLU(),
             nn.Linear(4 * num_embed, num_embed),
-            nn.Dropout(0.2)
+            nn.Dropout(0.1)
         )
 
     def forward(self, X):

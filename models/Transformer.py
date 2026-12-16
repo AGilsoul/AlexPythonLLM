@@ -13,6 +13,7 @@ class Transformer(nn.Module):
             *[Block(num_embed, num_heads, block_size) for _ in range(num_layers)]
         )
         self.ln_f = nn.LayerNorm(num_embed)
+        self.lm_head.weight = self.token_embedding.weight
 
     def forward(self, X):
         # Gets the batch size and sequence length (num tokens in each sequence)
@@ -44,7 +45,7 @@ class Head(nn.Module):
         self.query = nn.Linear(num_embed, head_size, bias=False)
         self.key = nn.Linear(num_embed, head_size, bias=False)
         self.value = nn.Linear(num_embed, head_size, bias=False)
-        self.dropout = nn.Dropout(0.2)
+        self.dropout = nn.Dropout(0.1)
 
     def forward(self, X):
         B, T, C = X.shape
@@ -67,7 +68,7 @@ class MultiHead(nn.Module):
             Head(num_embed, self.head_size, block_size) for _ in range(num_heads)
         ])
         self.proj = nn.Linear(num_embed, num_embed)
-        self.dropout = nn.Dropout(0.2)
+        self.dropout = nn.Dropout(0.1)
 
     def forward(self, X):
         concat_out = torch.cat([h(X) for h in self.heads], dim=-1)

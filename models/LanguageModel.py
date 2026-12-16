@@ -105,19 +105,14 @@ class LanguageModel():
         path = Path(f'saved_models/{filename}')
         torch.save(self.model.state_dict(), path)
 
-    def generate(self, text: str, num_gen: int):
+    def generate(self, text: str, max_new_tokens: int):
         self.model.eval()
-        gen_text = text
-        num_padding = 0
-        if len(text) < self.block_size:
-            num_padding = self.block_size - len(text)
-            gen_text = ((num_padding) * ' ') + text
 
-        gen_tokens = self.tokenizer.encode(gen_text)
-
+        gen_tokens = self.tokenizer.encode(text)
+        eot = getattr(self.tokenizer, 'eot', None)
         
         with torch.no_grad():
-            for i in range(num_gen):
+            for i in range(max_new_tokens):
                 token_tensor = torch.tensor(gen_tokens, dtype=torch.long)
                 token_tensor = token_tensor.to(self.device)
                 context = token_tensor[-self.block_size:]

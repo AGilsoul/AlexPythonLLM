@@ -9,9 +9,13 @@ from models.SequentialNetwork import SequentialNetwork
 from models.Bigram import Bigram
 from models.Transformer import Transformer
 from tokenizers.CharTokenizer import CharTokenizer
+from tokenizers.gpt2BPE import GPT2BPE
 from dataset_classes.NextTokenDataset import NextTokenDataset
 from dataset_classes.ShiftedSequenceDataset import ShiftedSequenceDataset
 from pathlib import Path
+from dataset_classes.TokenFileDataset import RandomWindowDataset, FixedWindowDataset
+import tiktoken
+import numpy as np
 
 
 tokenizer = CharTokenizer()
@@ -25,9 +29,11 @@ with open(path, "r", encoding="utf-8") as file:
 
 tokenized_text = tokenizer.encode(text)
 
-BLOCK_SIZE = 128
-EMBED_DIM = 128
-BATCH_SIZE = 256
+bpe_tokenzier = GPT2BPE()
+
+BLOCK_SIZE = 256
+EMBED_DIM = 384
+BATCH_SIZE = 32
 
 def MLP():
     num_embed = tokenizer.vocab_size
@@ -98,26 +104,31 @@ def bigram_run():
 
     print(lm.generate('ROMEO:', num_gen=500))
 
+
+
 def transform_run():
+
+    bpe_tokenizer = GPT2BPE()
+    train = np.memmap('data/tinystories/train.bin', dtype=np.uint16, mode='r')
+    steps_per_epoch = 1000
+
     num_embed = EMBED_DIM
-    num_heads = 4
+    num_heads = 6
     num_layers = 6
     model = Transformer(
-        tokenizer.vocab_size, num_embed, BLOCK_SIZE,
+        bpe_tokenzier.vocab_size, num_embed, BLOCK_SIZE,
         num_heads, num_layers
         )
 
     lm = LanguageModel(
         model=model,
         block_size=BLOCK_SIZE,
-        tokenizer=tokenizer)
+        tokenizer=bpe_tokenzier)
 
-    data = torch.tensor(tokenized_text, dtype=torch.long)
-    n = int(0.9 * len(data))
-    train_ids = data[:n]
-    val_ids = data[n:]
-    train_loader = DataLoader(ShiftedSequenceDataset(train_ids, BLOCK_SIZE), batch_size=BATCH_SIZE, shuffle=True, num_workers=2, pin_memory=True)
-    val_loader = DataLoader(ShiftedSequenceDataset(val_ids, BLOCK_SIZE), batch_size=BATCH_SIZE, num_workers=2, pin_memory=True)
+    train_ds = RandomWindowDataset(f'data/tinystories/train.bin', BLOCK_SIZE, steps_per_epoch * BATCH_SIZE)
+    val_ds   = FixedWindowDataset(f'data/tinystories/val.bin', BLOCK_SIZE, max_windows=100 * BATCH_SIZE)
+    train_loader = DataLoader(train_ds, batch_size=BATCH_SIZE, num_workers=2, pin_memory=True)
+    val_loader   = DataLoader(val_ds,   batch_size=BATCH_SIZE, num_workers=2, pin_memory=True)
 
     lm.train(train_loader, val_loader, epochs=5)
     loss, acc = lm.evaluate(val_loader)
