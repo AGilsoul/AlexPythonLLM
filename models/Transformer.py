@@ -54,7 +54,8 @@ class Head(nn.Module):
         S = Q @ K.transpose(-2, -1) * self.head_size**-0.5
         S = S.masked_fill(self.tril[:T, :T] == 0, float('-inf'))
         weights = F.softmax(S, dim=-1)
-        return self.dropout(weights @ V)
+        weights = self.dropout(weights)
+        return weights @ V
 
 
 class MultiHead(nn.Module):
