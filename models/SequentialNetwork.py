@@ -28,3 +28,16 @@ class SequentialNetwork(nn.Module):
         x = self.flatten(x)
         logits = self.linear_relu_stack(x)
         return logits
+
+class FeedForward(nn.Module):
+    def __init__(self, num_embed):
+        super().__init__()
+        self.layers = nn.Sequential(
+            nn.Linear(num_embed, 4 * num_embed),
+            nn.ReLU(),
+            nn.Linear(4 * num_embed, num_embed),
+            nn.Dropout(0.2)
+        )
+
+    def forward(self, X):
+        return self.layers(X)
